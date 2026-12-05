@@ -15,6 +15,7 @@
 #include <generated/utsrelease.h>
 #include <linux/version.h>
 #include <linux/proc_ns.h>
+#include <linux/uname_spoof.h>
 
 #ifndef CONFIG_KALLSYMS
 #define version(a) Version_ ## a
@@ -51,5 +52,13 @@ const char linux_proc_banner[] =
 	"%s version %s"
 	" (" LINUX_COMPILE_BY "@" LINUX_COMPILE_HOST ")"
 	" (" LINUX_COMPILER ") %s\n";
+
+#ifdef CONFIG_UNAME_SPOOF_PROC
+const struct uname_spoof_build_info uname_spoof_build_info = {
+	.user = LINUX_COMPILE_BY,
+	.host = LINUX_COMPILE_HOST,
+	.compiler = LINUX_COMPILER,
+};
+#endif
 
 BUILD_SALT;

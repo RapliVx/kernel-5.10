@@ -5,6 +5,98 @@
 
 menu "Misc devices"
 
+config UNAME_SPOOF
+	bool "Per-process kernel identity overrides"
+	help
+	  Return a configurable kernel release and build version to selected
+	  processes without changing the UTS namespace or the global banner.
+	  Package rules also match named services and up to three ancestors.
+	  This is a compatibility view, not a security or attestation boundary.
+	  See Documentation/admin-guide/uname-spoof.rst for configuration.
+
+if UNAME_SPOOF
+
+config UNAME_SPOOF_RELEASE
+	string "Kernel release for selected processes"
+	default ""
+	help
+	  Override uname -r for selected processes. The maximum is 64 bytes.
+	  Set both release and version, or leave both empty to start disabled.
+
+config UNAME_SPOOF_VERSION
+	string "Kernel build version for selected processes"
+	default ""
+	help
+	  Override uname -v for selected processes. The maximum is 64 bytes.
+	  This does not change the real build timestamp or module metadata.
+
+config UNAME_SPOOF_TARGETS
+	string "Initial process rules, separated by commas"
+	default ""
+	help
+	  Up to 16 rules of at most 127 bytes each. Package names match exactly
+	  or with a colon-delimited service suffix. A trailing * explicitly
+	  enables prefix matching. Only rules containing a dot match ancestors.
+	  An empty list matches no process. Naming zygote affects inherited
+	  runtime caches; it does not select every descendant's uname calls.
+
+config UNAME_SPOOF_PROC
+	bool "Override procfs identity for selected processes"
+	depends on PROC_FS
+	help
+	  Apply the same process rules to /proc/version and the kernel release
+	  and build version in /proc/sys/kernel, when proc sysctl is enabled.
+	  Other processes continue to see the real kernel identity.
+
+config UNAME_SPOOF_BUILD_USER
+	string "Builder user for selected processes"
+	depends on UNAME_SPOOF_PROC
+	default ""
+	help
+	  Replace the builder user in /proc/version for selected processes.
+	  Set user and host together, or leave both empty to retain the real
+	  builder. The maximum for each field is 64 bytes.
+
+config UNAME_SPOOF_BUILD_HOST
+	string "Builder host for selected processes"
+	depends on UNAME_SPOOF_PROC
+	default ""
+	help
+	  Replace the builder host in /proc/version for selected processes.
+	  The global boot banner and KBUILD_BUILD_HOST are not changed.
+
+config UNAME_SPOOF_BOOT_VIEW
+	bool "Override exported boot parameters for selected processes"
+	depends on PROC_FS
+	help
+	  Override three androidboot values in /proc/cmdline and, if enabled,
+	  /proc/bootconfig for selected processes. Preserve the real arguments
+	  used by the kernel. This does not change verified boot or lock state.
+
+config UNAME_SPOOF_BOOT_VERIFIED_STATE
+	string "Exported androidboot.verifiedbootstate"
+	depends on UNAME_SPOOF_BOOT_VIEW
+	default "green"
+	help
+	  Use green, yellow, orange, or red. Green and yellow require a locked
+	  profile; orange requires an unlocked profile.
+
+config UNAME_SPOOF_BOOT_FLASH_LOCKED
+	string "Exported androidboot.flash.locked"
+	depends on UNAME_SPOOF_BOOT_VIEW
+	default "1"
+	help
+	  Use 1 for a locked profile or 0 for an unlocked profile.
+
+config UNAME_SPOOF_BOOT_DEVICE_STATE
+	string "Exported androidboot.vbmeta.device_state"
+	depends on UNAME_SPOOF_BOOT_VIEW
+	default "locked"
+	help
+	  Use locked or unlocked, matching the flash.locked value.
+
+endif # UNAME_SPOOF
+
 config SENSORS_LIS3LV02D
 	tristate
 	depends on INPUT

@@ -38,6 +38,7 @@ problems and bugs in particular.
    bug-hunting
    bug-bisect
    tainted-kernels
+   uname-spoof
    ramoops
    dynamic-debug-howto
    init

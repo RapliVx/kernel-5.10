@@ -1,0 +1,51 @@
+What:		/sys/kernel/uname_spoof/enabled
+Date:		December 2026
+Contact:	See MAINTAINERS
+Description:
+		Enable or disable per-process identity views. Reads return 0 or 1
+		and a newline; writes accept the kernel boolean syntax. Starts
+		enabled when both configured release and version are nonempty.
+		Enabling requires a release, version, and either both builder
+		fields or neither. An empty target list matches nobody.
+		All files in this group have mode 0600. Writes additionally
+		require CAP_SYS_ADMIN in the initial user namespace. Runtime
+		changes do not survive reboot or update inherited runtime caches.
+
+What:		/sys/kernel/uname_spoof/release
+What:		/sys/kernel/uname_spoof/version
+Date:		December 2026
+Contact:	See MAINTAINERS
+Description:
+		Release and build version supplied to selected processes. Reads
+		append one newline. Writes accept at most 64 printable ASCII
+		bytes excluding one optional final newline. Only version allows
+		spaces. Embedded NULs and control characters are rejected.
+		Use enabled=0 while changing a pair, then enable the new policy.
+		Each write publishes an independent, immutable policy snapshot;
+		errors preserve the previous policy. Empty fields are allowed
+		while disabled, but cannot be enabled as an incomplete identity.
+
+What:		/sys/kernel/uname_spoof/targets
+Date:		December 2026
+Contact:	See MAINTAINERS
+Description:
+		One process rule per line; writes replace the complete list.
+		A newline-only or whitespace-only list clears the rules.
+		Up to 16 rules of at most 127 bytes are accepted. Names contain
+		letters, digits, dots, underscores, hyphens, and colons. A final
+		asterisk enables prefix matching. A bare asterisk is rejected.
+		Dot-containing rules also match a colon-delimited process suffix
+		and may select up to three ancestors. Rules without a dot only
+		match the current process. See admin-guide/uname-spoof.rst.
+
+What:		/sys/kernel/uname_spoof/build_user
+What:		/sys/kernel/uname_spoof/build_host
+Date:		December 2026
+Contact:	See MAINTAINERS
+Description:
+		Available with CONFIG_UNAME_SPOOF_PROC. Override builder user
+		and host in the selected process's /proc/version view. Each
+		field accepts up to 64 printable non-space ASCII bytes and one
+		optional final newline. Both empty retain the actual builder;
+		otherwise both must be nonempty before enabling the policy.
+		The kernel boot banner and compiler metadata are not rewritten.

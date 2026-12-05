@@ -8,6 +8,7 @@
 #include <linux/export.h>
 #include <linux/mm.h>
 #include <linux/utsname.h>
+#include <linux/uname_spoof.h>
 #include <linux/mman.h>
 #include <linux/reboot.h>
 #include <linux/prctl.h>
@@ -1245,12 +1246,13 @@ DECLARE_RWSEM(uts_sem);
  * And we map 4.x and later versions to 2.6.60+x, so 4.0/5.0/6.0/... would be
  * 2.6.60.
  */
-static int override_release(char __user *release, size_t len)
+static int override_release(char __user *release, size_t len,
+			    const char *uts_release)
 {
 	int ret = 0;
 
 	if (current->personality & UNAME26) {
-		const char *rest = UTS_RELEASE;
+		const char *rest = uts_release;
 		char buf[65] = { 0 };
 		int ndots = 0;
 		unsigned v;
@@ -1278,10 +1280,11 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 	down_read(&uts_sem);
 	memcpy(&tmp, utsname(), sizeof(tmp));
 	up_read(&uts_sem);
+	uname_spoof_apply(tmp.release, tmp.version, sizeof(tmp.release));
 	if (copy_to_user(name, &tmp, sizeof(tmp)))
 		return -EFAULT;
 
-	if (override_release(name->release, sizeof(name->release)))
+	if (override_release(name->release, sizeof(name->release), tmp.release))
 		return -EFAULT;
 	if (override_architecture(name))
 		return -EFAULT;
@@ -1294,7 +1297,7 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
  */
 SYSCALL_DEFINE1(uname, struct old_utsname __user *, name)
 {
-	struct old_utsname tmp;
+	struct new_utsname tmp;
 
 	if (!name)
 		return -EFAULT;
@@ -1302,10 +1305,11 @@ SYSCALL_DEFINE1(uname, struct old_utsname __user *, name)
 	down_read(&uts_sem);
 	memcpy(&tmp, utsname(), sizeof(tmp));
 	up_read(&uts_sem);
-	if (copy_to_user(name, &tmp, sizeof(tmp)))
+	uname_spoof_apply(tmp.release, tmp.version, sizeof(tmp.release));
+	if (copy_to_user(name, &tmp, sizeof(*name)))
 		return -EFAULT;
 
-	if (override_release(name->release, sizeof(name->release)))
+	if (override_release(name->release, sizeof(name->release), tmp.release))
 		return -EFAULT;
 	if (override_architecture(name))
 		return -EFAULT;
@@ -1315,6 +1319,7 @@ SYSCALL_DEFINE1(uname, struct old_utsname __user *, name)
 SYSCALL_DEFINE1(olduname, struct oldold_utsname __user *, name)
 {
 	struct oldold_utsname tmp;
+	struct new_utsname uts;
 
 	if (!name)
 		return -EFAULT;
@@ -1322,18 +1327,20 @@ SYSCALL_DEFINE1(olduname, struct oldold_utsname __user *, name)
 	memset(&tmp, 0, sizeof(tmp));
 
 	down_read(&uts_sem);
-	memcpy(&tmp.sysname, &utsname()->sysname, __OLD_UTS_LEN);
-	memcpy(&tmp.nodename, &utsname()->nodename, __OLD_UTS_LEN);
-	memcpy(&tmp.release, &utsname()->release, __OLD_UTS_LEN);
-	memcpy(&tmp.version, &utsname()->version, __OLD_UTS_LEN);
-	memcpy(&tmp.machine, &utsname()->machine, __OLD_UTS_LEN);
+	memcpy(&uts, utsname(), sizeof(uts));
 	up_read(&uts_sem);
+	uname_spoof_apply(uts.release, uts.version, sizeof(uts.release));
+	memcpy(tmp.sysname, uts.sysname, __OLD_UTS_LEN);
+	memcpy(tmp.nodename, uts.nodename, __OLD_UTS_LEN);
+	memcpy(tmp.release, uts.release, __OLD_UTS_LEN);
+	memcpy(tmp.version, uts.version, __OLD_UTS_LEN);
+	memcpy(tmp.machine, uts.machine, __OLD_UTS_LEN);
 	if (copy_to_user(name, &tmp, sizeof(tmp)))
 		return -EFAULT;
 
 	if (override_architecture(name))
 		return -EFAULT;
-	if (override_release(name->release, sizeof(name->release)))
+	if (override_release(name->release, sizeof(name->release), uts.release))
 		return -EFAULT;
 	return 0;
 }

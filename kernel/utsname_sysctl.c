@@ -8,6 +8,7 @@
 #include <linux/export.h>
 #include <linux/uts.h>
 #include <linux/utsname.h>
+#include <linux/uname_spoof.h>
 #include <linux/sysctl.h>
 #include <linux/wait.h>
 #include <linux/rwsem.h>
@@ -48,6 +49,16 @@ static int proc_do_uts_string(struct ctl_table *table, int write,
 	down_read(&uts_sem);
 	memcpy(tmp_data, get_uts(table), sizeof(tmp_data));
 	up_read(&uts_sem);
+#ifdef CONFIG_UNAME_SPOOF_PROC
+	if (!write && (table->data == init_uts_ns.name.release ||
+		       table->data == init_uts_ns.name.version)) {
+		struct uname_spoof_identity identity;
+
+		if (uname_spoof_get_identity(&identity))
+			memcpy(tmp_data, table->data == init_uts_ns.name.release ?
+			       identity.release : identity.version, sizeof(tmp_data));
+	}
+#endif
 	r = proc_dostring(&uts_table, write, buffer, lenp, ppos);
 
 	if (write) {
